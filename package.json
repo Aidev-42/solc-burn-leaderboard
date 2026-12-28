@@ -1,6 +1,6 @@
 {
   "name": "solc-burn-leaderboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction.",
   "private": true,
   "type": "module",

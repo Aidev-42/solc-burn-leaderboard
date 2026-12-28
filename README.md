@@ -72,11 +72,11 @@ Copy `.env.example` to `.env`. The most useful ones: `RPC_URL` (a node of your o
 | `src/board.js` | The ranking and how complete it is |
 | `src/names.js` | Public names: message, one-time nonce, 5 minutes, signature |
 | `src/server.js` | The web server |
-| `public` | The page |
+| `public` | The page. `fire.js` draws the flames on the graphics card, without one there are plain bars |
 | `candidates` | Signatures to check |
 
 `npm.cmd test` runs the tests against a pretend node that lives in the test folder. The site itself has no demo data.
 
 ## Licence
 
-[MIT](LICENSE). The typeface is Schibsted Grotesk, SIL Open Font License ([licence](public/FONT-LICENSE.txt)).
+[MIT](LICENSE). The typefaces are Saira and JetBrains Mono, SIL Open Font License ([licence](public/FONT-LICENSE.txt)).

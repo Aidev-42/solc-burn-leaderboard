@@ -1,4 +1,5 @@
 import { wallets } from './wallets.js';
+import { createFire } from './fire.js';
 const $ = id => document.getElementById(id),
   PAGE = 50;
 /* builds elements. Text from outside only ever becomes text, never HTML */
@@ -69,8 +70,63 @@ function squares(goneText) {
       const n = 1000 - i; // the burned ones are at the end
       const e = el('i', { class: n <= full ? 'out' : n === full + 1 && gone > 0 ? 'part' : null });
       if (e.className === 'part') e.style.setProperty('--left', `${left * 100}%`);
+      if (e.className) e.style.setProperty('--d', `${-((i * 37) % 50) / 10}s`);
       return e;
     }),
+  );
+}
+/* ---------- the fire: one flame for each of the first wallets ---------- */
+const canvas = document.querySelector('#fire canvas'),
+  fire = createFire(canvas),
+  noFire = () => $('fire').classList.add('plain');
+let top = [];
+if (!fire) noFire();
+canvas.addEventListener('fireout', noFire);
+const fits = () => (w => (w < 480 ? 4 : w < 700 ? 6 : w < 980 ? 8 : 10))($('fire').clientWidth),
+  // the fourth place would be invisible next to the first if the height were exact, so it is softened. The amounts are exact
+  tall = q => Math.max(0.16, (Number(q.total) / Number(top[0].total)) ** 0.34);
+function flames() {
+  const l = top.slice(0, fits());
+  fire?.set(l.length ? l.map(tall) : [0]);
+  $('flames').replaceChildren(
+    ...l.map((q, i) => {
+      const a = el(
+        'a',
+        { href: `#/wallet/${q.address}`, 'aria-label': `Place ${q.place}: ${q.name || short(q.address)}, ${num(q.total)} SOLC` },
+        el('b', {}, String(q.place)),
+        el('span', { class: 'n' }, q.name || `${q.address.slice(0, 4)}…${q.address.slice(-4)}`),
+        el('span', { class: 'a' }, whole(q.total) === '0' ? '<1' : whole(q.total)),
+      );
+      a.style.setProperty('--h', tall(q));
+      for (const e of ['pointerenter', 'focus']) a.addEventListener(e, () => fire?.look(i));
+      for (const e of ['pointerleave', 'blur']) a.addEventListener(e, () => fire?.look(-1));
+      return el('li', {}, a);
+    }),
+  );
+}
+new ResizeObserver(() => {
+  if ($('flames').children.length !== Math.min(top.length, fits())) flames();
+}).observe($('fire'));
+async function side() {
+  const [t, l] = await Promise.all([get('/api/board?kind=wallet&limit=12'), get('/api/latest?limit=9')]);
+  top = t.rows;
+  flames();
+  $('latest').hidden = !l.rows.length;
+  $('latest').replaceChildren(
+    el('h2', {}, 'Latest burns'),
+    el(
+      'ol',
+      {},
+      l.rows.map(b =>
+        el(
+          'li',
+          {},
+          el('b', {}, num(b.amount)),
+          el('a', { href: `#/wallet/${b.owner}` }, b.name || short(b.owner)),
+          el('small', {}, b.time ? back((Date.now() - b.time) / 1000) : `slot ${slot(b.slot)}`, ' ', link(tx(b.sig), 'Proof')),
+        ),
+      ),
+    ),
   );
 }
 function summary(s) {
@@ -84,13 +140,26 @@ function summary(s) {
           : 'This takes a few seconds.',
     );
   else notice();
-  if (!s.started) return $('sum').replaceChildren(el('h1', {}, 'Who burned $SOLC?'));
+  if (!s.started) {
+    $('say').replaceChildren(el('h1', {}, 'Who burned $SOLC?'));
+    return $('sum').replaceChildren();
+  }
   const T = s.totals,
-    miss = Number(s.missing);
+    miss = Number(s.missing),
+    pct = (Number(s.gone) / Number(s.from.supply)) * 100;
+  $('say').replaceChildren(
+    el('h1', {}, Number(s.gone) ? `${whole(s.gone)} $SOLC burned` : 'No $SOLC has been burned yet'),
+    Number(s.gone)
+      ? el(
+          'p',
+          {},
+          `${pct.toFixed(pct < 0.1 ? 4 : 1)}% of all there ever was, and nobody can make more. Every flame is a wallet: the taller, the more it burned.`,
+        )
+      : '',
+  );
   $('sum').replaceChildren(
-    el('h1', {}, Number(s.gone) ? `${whole(s.gone)} $SOLC are gone for good` : 'No $SOLC has been burned yet'),
     squares(s.gone),
-    el('p', { class: 'cap' }, `Every square is 1,000,000 of the ${whole(s.from.supply)} $SOLC that were made. The empty ones are burned.`),
+    el('p', { class: 'cap' }, `Every square is 1,000,000 of the ${whole(s.from.supply)} $SOLC that were made.${Number(s.gone) ? ' The glowing ones are gone.' : ''}`),
     el(
       'dl',
       { class: 'split' },
@@ -109,7 +178,7 @@ function summary(s) {
     ),
     el(
       'div',
-      { class: 'cover' },
+      { class: 'cover' + (s.complete ? ' sure' : '') },
       el(
         'p',
         {},
@@ -192,32 +261,36 @@ async function list() {
     ? el(
         'ol',
         { class: 'rows' },
-        r.rows.map(q =>
-          kind === 'unattributed'
-            ? txRow(q, null)
-            : el(
-                'li',
-                {},
-                el(
-                  'a',
-                  { class: 'row', href: `#/wallet/${q.address}` },
-                  el('span', { class: 'place' }, String(q.place)),
+        r.rows.map(q => {
+          const li =
+            kind === 'unattributed'
+              ? txRow(q, null)
+              : el(
+                  'li',
+                  {},
                   el(
-                    'span',
-                    { class: 'who' },
-                    el('b', {}, q.name || el('span', {}, short(q.address))),
+                    'a',
+                    { class: 'row', href: `#/wallet/${q.address}` },
+                    el('span', { class: 'place' }, String(q.place)),
                     el(
-                      'small',
-                      {},
-                      q.name && el('span', {}, short(q.address) + ', '),
-                      q.name && ' ',
-                      el('span', {}, many(q.burns, 'burn')),
+                      'span',
+                      { class: 'who' },
+                      el('b', {}, q.name || el('span', {}, short(q.address))),
+                      el(
+                        'small',
+                        {},
+                        q.name && el('span', {}, short(q.address) + ', '),
+                        q.name && ' ',
+                        el('span', {}, many(q.burns, 'burn')),
+                      ),
                     ),
+                    el('span', { class: 'sum' }, el('b', {}, num(q.total)), el('small', {}, '$SOLC')),
                   ),
-                  el('span', { class: 'sum' }, el('b', {}, num(q.total)), el('small', {}, '$SOLC')),
-                ),
-              ),
-        ),
+                );
+          // the line under a row is exact: half as long means half as much
+          if (r.top) li.style.setProperty('--part', `${(Number(q.total) / Number(r.top)) * 100}%`);
+          return li;
+        }),
       )
     : el('p', { class: 'empty' }, empty(r));
   const more =
@@ -331,8 +404,9 @@ const broken = e => notice('Data unavailable', `This page cannot reach its serve
 const at = () => location.hash.match(/^#\/wallet\/([^/]+)$/)?.[1];
 function route(jump) {
   const a = at();
-  if (!a) $('found')?.remove() || 0;
+  if (!a) $('found')?.remove();
   (a ? wallet(decodeURIComponent(a)) : list()).then(() => jump && $('view').scrollIntoView({ block: 'start' })).catch(broken);
+  side().catch(() => {}); // the list says what is wrong, once is enough
 }
 addEventListener('hashchange', () => route(true));
 
@@ -450,4 +524,5 @@ setInterval(() => {
       .then(s => summary((status = s)))
       .catch(broken);
   else list().catch(broken);
+  side().catch(() => {});
 }, 20_000);

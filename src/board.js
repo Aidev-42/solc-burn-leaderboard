@@ -115,6 +115,11 @@ export function createBoard(store) {
           .map(burnOut),
       };
     },
+    /* the newest burns with a certain owner, for the list at the side */
+    latest: (limit = 12) =>
+      newest([...store.burns.values()].filter(b => b.owner))
+        .slice(0, limit)
+        .map(b => ({ ...burnOut(b), name: store.names[b.owner]?.name || null, kind: kindOf(store, b.owner) })),
     has: address => now().sums.has(address),
   };
 }

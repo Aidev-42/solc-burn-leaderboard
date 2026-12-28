@@ -17,7 +17,9 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))),
     '/wallets.js': 'wallets.js',
     '/style.css': 'style.css',
     '/icon.svg': 'icon.svg',
-    '/grotesk.woff2': 'grotesk.woff2',
+    '/saira.woff2': 'saira.woff2',
+    '/mono.woff2': 'mono.woff2',
+    '/fire.js': 'fire.js',
   },
   TYPES = {
     html: 'text/html; charset=utf-8',
@@ -118,6 +120,7 @@ export function createApp(
           }),
         });
       }
+      if (p === '/api/latest') return send(200, { rows: board.latest(num('limit', 12, 50)) });
       const w = p.match(/^\/api\/wallet\/([^/]+)$/)?.[1];
       if (w) {
         if (!isAddress(w)) return send(400, { error: 'This is not a Solana address.' });

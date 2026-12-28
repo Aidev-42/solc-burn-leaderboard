@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SOLC Burn Leaderboard</title>
+    <meta name="theme-color" content="#050505" />
     <meta name="description" content="Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction." />
     <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="/style.css" />
@@ -16,8 +17,18 @@
     </header>
     <main id="main" tabindex="-1">
       <p id="notice" role="status" hidden></p>
-      <section id="sum" aria-label="Total"></section>
-      <section id="view" aria-live="polite"></section>
+      <section id="hero" aria-label="Who burned the most">
+        <div id="say"></div>
+        <div id="fire">
+          <canvas aria-hidden="true"></canvas>
+          <ol id="flames"></ol>
+        </div>
+      </section>
+      <section id="sum" aria-label="The supply"></section>
+      <div id="two">
+        <section id="view" aria-live="polite"></section>
+        <aside id="latest" aria-label="Latest burns"></aside>
+      </div>
       <section id="how">
         <h2>How it counts</h2>
         <p>
