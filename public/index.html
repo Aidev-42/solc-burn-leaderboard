@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SOLC Burn Leaderboard</title>
+    <meta name="description" content="Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction." />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Go to the list</a>
+    <header>
+      <a class="brand" href="#/">SOLC Burn Leaderboard</a>
+      <button id="nameB" type="button">Set a public name</button>
+    </header>
+    <main id="main" tabindex="-1">
+      <p id="notice" role="status" hidden></p>
+      <section id="sum" aria-label="Total"></section>
+      <section id="view" aria-live="polite"></section>
+      <section id="how">
+        <h2>How it counts</h2>
+        <p>
+          Only finished burns of the real $SOLC count: the instructions Burn and BurnChecked, alone or inside another program. Sending
+          tokens to a dead address is not a burn. Two burns in one transaction are two entries.
+        </p>
+        <p>
+          A burn belongs to the owner of the token account at that moment, even if somebody else signed or paid the fee. If the owner is not
+          certain, the burn is listed as “Unattributed” and has no place in the ranking. Pools and other programs have their own list,
+          because they are nobody’s wallet.
+        </p>
+        <p>With the same total, the wallet that reached it first is ahead.</p>
+        <p>
+          Nobody can make new SOLC, so the supply shows exactly how much is gone. The list is complete when the burns on it add up to the
+          same number.
+        </p>
+        <p id="mint"></p>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Unofficial community project, open source under the MIT licence. It reads the chain and never asks for a transaction. There is no
+        burn button here on purpose: a burn cannot be undone.
+      </p>
+    </footer>
+    <dialog id="nameD" aria-labelledby="nameH">
+      <h2 id="nameH">Public name</h2>
+      <div id="nameC"></div>
+    </dialog>
+    <noscript><p>This page needs JavaScript to read the list.</p></noscript>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

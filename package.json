@@ -1,0 +1,16 @@
+{
+  "name": "solc-burn-leaderboard",
+  "version": "1.0.0",
+  "description": "Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "check": "node --env-file-if-exists=.env tools/check.js",
+    "import": "node tools/import.js",
+    "report": "node --env-file-if-exists=.env tools/report.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}
