@@ -2,6 +2,10 @@
 
 Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction. A small website and server, no database, no dependencies.
 
+![The page: one flame for each of the first wallets](docs/preview.jpg)
+
+The picture is a preview with 58 of about 3,260 burns.
+
 - **Reading is free and open.** No account, no wallet.
 - **A public name is optional.** You sign a short message to prove the address is yours. The site never asks for a transaction and has no burn button.
 - **It says what it knows.** The page shows which slots are covered, when it was updated and how much burned $SOLC is still missing from the list. When the node does not answer, it says "Data unavailable".
@@ -15,6 +19,7 @@ Token: `9Dhqtqn6CbMobNBcEZVDD6MUNJjsxdx4RNrtKWAUSoLC`, the mint named on [solana
 You need [Node.js 22](https://nodejs.org) or newer. There is nothing to install. In PowerShell:
 
 ```powershell
+git clone https://github.com/Aidev-42/solc-burn-leaderboard
 cd solc-burn-leaderboard
 npm.cmd run check
 npm.cmd start
