@@ -44,7 +44,11 @@ test('reading is open, and the key of the provider never leaves the server', asy
   const { base, p, node, app } = await setup(t);
   const b = await (await fetch(base + '/api/board')).text();
   assert.equal(JSON.parse(b).rows.length, 2);
-  assert.deepEqual((await (await fetch(base + '/api/latest')).json()).rows.map(r => r.slot), [484002301, 484002300], 'the newest first');
+  assert.deepEqual(
+    (await (await fetch(base + '/api/latest')).json()).rows.map(r => r.slot),
+    [484002301, 484002300],
+    'the newest first',
+  );
   node.down = true;
   await app.sync.round();
   for (const u of ['/api/latest', '/fire.js', '/api/board', '/api/status', '/', '/app.js', `/api/wallet/${p.address}`]) {

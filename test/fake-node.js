@@ -118,7 +118,16 @@ export async function fakeNode() {
         .slice(i, i + Math.min(o.limit, n.page || 1000))
         .map(t => ({ signature: t.transaction.signatures[0], slot: t.slot, err: t.meta.err, blockTime: t.blockTime }));
     },
-    getTransaction: ([s]) => (n.hide.has(s) ? null : n.txs.find(t => t.transaction.signatures[0] === s) || null),
+    getTransaction: ([s, o]) => {
+      const t = n.hide.has(s) ? null : n.txs.find(t => t.transaction.signatures[0] === s) || null;
+      if (n.broken?.has(s)) throw { code: -32603, message: 'Internal error' };
+      if (t?.version > (o.maxSupportedTransactionVersion ?? -1))
+        throw {
+          code: -32015,
+          message: `Transaction version (${t.version}) is not supported by the requesting client. Please try the request again with the following configuration parameter: "maxSupportedTransactionVersion": ${t.version}`,
+        };
+      return t;
+    },
     getMultipleAccounts: ([l]) => ({
       context: { slot: n.slot },
       value: l.map(a => (n.owners[a] ? { owner: n.owners[a], data: ['', 'base64'] } : null)),
@@ -130,9 +139,13 @@ export async function fakeNode() {
     if (n.down) return res.writeHead(503).end();
     const q = JSON.parse(t);
     n.asked[q.method] = (n.asked[q.method] || 0) + 1;
-    res
-      .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify({ jsonrpc: '2.0', id: q.id, result: answer[q.method](q.params) }));
+    let out;
+    try {
+      out = { result: answer[q.method](q.params) };
+    } catch (error) {
+      out = { error };
+    }
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: q.id, ...out }));
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   n.url = `http://127.0.0.1:${server.address().port}/`;

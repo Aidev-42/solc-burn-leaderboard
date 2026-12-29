@@ -34,9 +34,17 @@ export function createSync({ rpc, store, history = false, folder = 'candidates',
 
   async function take(sig) {
     if (store.seen.has(sig)) return 'known';
-    const tx = await rpc.transaction(sig);
-    if (!tx) return 'absent';
-    const { burns } = readTransaction(tx, MINT);
+    let tx, burns;
+    try {
+      tx = await rpc.transaction(sig);
+      if (!tx) return 'absent';
+      ({ burns } = readTransaction(tx, MINT));
+    } catch (e) {
+      // no connection stops the round. One transaction that cannot be read does not: its SOLC shows up as missing
+      if (e.name !== 'TypeError' && !e.answered) throw e;
+      log(`Not readable: ${sig}: ${e.message}`);
+      return 'absent';
+    }
     if (!burns.length) return 'none';
     store.add(sig, tx.slot, burns);
     return 'burn';

@@ -174,3 +174,22 @@ test('somebody can make SOLC again: the supply proves nothing, so nothing is cal
   assert.equal(a.status().available, false);
   assert.match(a.status().error, /authority/);
 });
+test('newer transaction versions are read, also ones nobody knows yet', async t => {
+  const { node, make } = await setup(t),
+    a = make(),
+    p = person();
+  await a.sync.round();
+  for (const [i, version] of ['legacy', 0, 1, 2].entries()) node.put({ ...by(p, 484002300 + i, 10), version });
+  await a.sync.round();
+  assert.deepEqual([a.status().available, a.status().burns, a.status().complete], [true, 4, true]);
+});
+test('one transaction that cannot be read does not stop the others, and is not hidden', async t => {
+  const { node, make } = await setup(t),
+    a = make(),
+    [x, y, z] = [by(person(), 484002300, 10), by(person(), 484002301, 20), by(person(), 484002302, 30)];
+  await a.sync.round();
+  for (const q of [x, y, z]) node.put(q);
+  node.broken = new Set([y.transaction.signatures[0]]);
+  await a.sync.round();
+  assert.deepEqual([a.status().available, a.status().burns, a.status().missing, a.status().complete], [true, 2, '0.00002', false]);
+});

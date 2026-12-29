@@ -7,7 +7,8 @@ export function createRpc({ url, perSecond = 3, tries = 4, timeout = 25_000, wai
     gap = 1000 / perSecond;
   let next = 0,
     id = 0,
-    calls = 0;
+    calls = 0,
+    newest = 1; // the newest transaction version there is
   async function call(method, params = []) {
     let last = '';
     for (let i = 0; i < tries; i++) {
@@ -42,7 +43,15 @@ export function createRpc({ url, perSecond = 3, tries = 4, timeout = 25_000, wai
         if (r.ok) continue;
         break;
       }
-      if (j.error) throw new RpcError(`${host}: ${method}: ${String(j.error.message || j.error.code).slice(0, 160)}`);
+      if (j.error) {
+        if ([429, -32429].includes(j.error.code) && i + 1 < tries) {
+          last = 'too many requests';
+          continue;
+        }
+        throw Object.assign(new RpcError(`${host}: ${method}: ${String(j.error.message || j.error.code).slice(0, 160)}`), {
+          answered: true,
+        });
+      }
       if (!('result' in j)) {
         last = `status ${r.status}, no result`;
         break;
@@ -65,8 +74,21 @@ export function createRpc({ url, perSecond = 3, tries = 4, timeout = 25_000, wai
     },
     signatures: (address, before, limit = 1000) =>
       call('getSignaturesForAddress', [address, { limit, commitment: 'finalized', ...(before && { before }) }]),
-    transaction: sig =>
-      call('getTransaction', [sig, { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: 0 }]),
+    /* a transaction newer than the versions asked for is an error, so the node's hint is taken and it is asked again.
+       With jsonParsed all versions until now have their accounts and instructions in the same place */
+    async transaction(sig) {
+      for (;;)
+        try {
+          return await call('getTransaction', [
+            sig,
+            { encoding: 'jsonParsed', commitment: 'finalized', maxSupportedTransactionVersion: newest },
+          ]);
+        } catch (e) {
+          const v = Number(/Transaction version \((\d+)\) is not supported/.exec(e.message)?.[1]);
+          if (!(v > newest)) throw e;
+          newest = v;
+        }
+    },
     async owners(list) {
       const r = await call('getMultipleAccounts', [
         list,
