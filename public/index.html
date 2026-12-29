@@ -6,6 +6,14 @@
     <title>SOLC Burn Leaderboard</title>
     <meta name="theme-color" content="#050505" />
     <meta name="description" content="Which wallets have burned $SOLC on Solana mainnet, checked transaction by transaction." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SOLC Burn Leaderboard" />
+    <meta property="og:description" content="Every flame is a wallet that burned $SOLC. Checked transaction by transaction." />
+    <meta property="og:url" content="__ORIGIN__/" />
+    <meta property="og:image" content="__ORIGIN__/card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" />
     <link rel="stylesheet" href="/style.css" />
   </head>
@@ -23,6 +31,7 @@
           <canvas aria-hidden="true"></canvas>
           <ol id="flames"></ol>
         </div>
+        <p id="news" role="status"></p>
       </section>
       <section id="sum" aria-label="The supply"></section>
       <div id="two">

@@ -127,12 +127,13 @@ export function createSync({ rpc, store, history = false, folder = 'candidates',
         got = await Promise.all(part.map(take));
       got.forEach((q, k) => (q === 'none' ? (skip.add(part[k]), S.none.push(part[k])) : q === 'absent' && absent.add(part[k])));
       status.waiting = Math.max(0, list.length - i - 10);
+      people();
     }
     status.odd = absent.size;
   }
 
-  /* wallet of a person, or account of a program (a pool, for example)? */
-  async function kinds() {
+  /* wallet of a person, or account of a program (a pool, for example)? An address with a private key needs no question */
+  function people() {
     const open = new Set();
     let n = 0;
     for (const b of store.burns.values())
@@ -142,13 +143,14 @@ export function createSync({ rpc, store, history = false, folder = 'candidates',
           n++;
         } else open.add(b.owner);
       }
-    const list = [...open].slice(0, 100);
-    if (list.length)
-      (await rpc.owners(list)).forEach((o, i) => {
-        S.kinds[list[i]] = o === SYSTEM || SMART.has(o) ? 'wallet' : `program:${o || 'closed'}`;
-        n++;
-      });
     if (n) store.touch();
+    return open;
+  }
+  async function kinds() {
+    const list = [...people()].slice(0, 100);
+    if (!list.length) return;
+    (await rpc.owners(list)).forEach((o, i) => (S.kinds[list[i]] = o === SYSTEM || SMART.has(o) ? 'wallet' : `program:${o || 'closed'}`));
+    store.touch();
   }
 
   /* one round: look, explain, and use the rest of the time for old transactions */

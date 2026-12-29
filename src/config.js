@@ -11,8 +11,9 @@ export const config = (e = env) => ({
   poll: Math.max(5, Number(e.POLL_SECONDS) || 30) * 1000,
   history: e.HISTORY === 'on',
   port: Number(e.PORT) || 8787,
-  domain: e.DOMAIN || `localhost:${Number(e.PORT) || 8787}`,
-  proxy: e.TRUST_PROXY === '1',
+  domain: e.DOMAIN || e.RAILWAY_PUBLIC_DOMAIN || `localhost:${Number(e.PORT) || 8787}`,
+  /* the header that carries the visitor's address when a proxy stands in front */
+  proxy: e.RAILWAY_ENVIRONMENT ? 'x-real-ip' : e.TRUST_PROXY === '1' ? 'x-forwarded-for' : '',
   data: e.DATA_DIR || 'data',
 });
 /* the provider's name without its key */

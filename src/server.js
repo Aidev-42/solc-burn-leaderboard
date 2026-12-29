@@ -20,6 +20,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))),
     '/saira.woff2': 'saira.woff2',
     '/mono.woff2': 'mono.woff2',
     '/fire.js': 'fire.js',
+    '/card.jpg': 'card.jpg',
   },
   TYPES = {
     html: 'text/html; charset=utf-8',
@@ -27,6 +28,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))),
     css: 'text/css; charset=utf-8',
     svg: 'image/svg+xml',
     woff2: 'font/woff2',
+    jpg: 'image/jpeg',
   },
   SAFE = {
     'content-security-policy':
@@ -87,7 +89,7 @@ export function createApp(
       if (req.method === 'POST' && (p === '/api/name/ask' || p === '/api/name/confirm')) {
         const ip =
           (c.proxy &&
-            String(req.headers['x-forwarded-for'] || '')
+            String(req.headers[c.proxy] || '')
               .split(',')
               .at(-1)
               .trim()) ||
@@ -129,7 +131,10 @@ export function createApp(
       }
       const f = Object.hasOwn(FILES, p) && FILES[p];
       if (!f) return send(404, { error: 'Not found.' });
-      send(200, fs.readFileSync(path.join(ROOT, 'public', f)), { 'content-type': TYPES[f.split('.').pop()], 'cache-control': 'no-cache' });
+      let body = fs.readFileSync(path.join(ROOT, 'public', f));
+      if (f === 'index.html')
+        body = body.toString().replaceAll('__ORIGIN__', `${/^(localhost|127\.)/.test(c.domain) ? 'http' : 'https'}://${c.domain}`);
+      send(200, body, { 'content-type': TYPES[f.split('.').pop()], 'cache-control': 'no-cache' });
     } catch (e) {
       log('Request failed: ' + e.message);
       if (!res.headersSent) send(500, { error: 'Something went wrong.' });

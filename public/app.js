@@ -82,35 +82,96 @@ const canvas = document.querySelector('#fire canvas'),
 let top = [];
 if (!fire) noFire();
 canvas.addEventListener('fireout', noFire);
-const fits = () => (w => (w < 480 ? 4 : w < 700 ? 6 : w < 980 ? 8 : 10))($('fire').clientWidth),
+const fits = () => (w => (w < 560 ? 5 : w < 900 ? 7 : w < 1500 ? 9 : 11))($('fire').clientWidth),
   // the fourth place would be invisible next to the first if the height were exact, so it is softened. The amounts are exact
-  tall = q => Math.max(0.16, (Number(q.total) / Number(top[0].total)) ** 0.34);
+  tall = q => Math.max(0.2, (Number(q.total) / Number(top[0].total)) ** 0.32);
+/* the first in the middle, the others left and right of it, like a bonfire */
+const seat = (i, n) => (n >> 1) + (i % 2 ? -((i + 1) >> 1) : i >> 1);
 function flames() {
   const l = top.slice(0, fits());
-  fire?.set(l.length ? l.map(tall) : [0]);
+  $('flames').style.gridTemplateColumns = l.map((_, c) => (c === seat(0, l.length) ? '1.45fr' : '1fr')).join(' ');
   $('flames').replaceChildren(
     ...l.map((q, i) => {
       const a = el(
         'a',
         { href: `#/wallet/${q.address}`, 'aria-label': `Place ${q.place}: ${q.name || short(q.address)}, ${num(q.total)} SOLC` },
         el('b', {}, String(q.place)),
-        el('span', { class: 'n' }, q.name || `${q.address.slice(0, 4)}…${q.address.slice(-4)}`),
+        el('span', { class: 'n' }, q.name || q.address.slice(0, 4) + '…' + (innerWidth < 560 ? '' : q.address.slice(-4))),
         el('span', { class: 'a' }, whole(q.total) === '0' ? '<1' : whole(q.total)),
       );
       a.style.setProperty('--h', tall(q));
       for (const e of ['pointerenter', 'focus']) a.addEventListener(e, () => fire?.look(i));
       for (const e of ['pointerleave', 'blur']) a.addEventListener(e, () => fire?.look(-1));
-      return el('li', {}, a);
+      const li = el('li', { class: i ? null : 'first' }, a);
+      li.style.gridColumn = seat(i, l.length) + 1;
+      return li;
     }),
+  );
+  light();
+}
+/* tells the fire where the names are, how far up it may go and where the coals end */
+function light() {
+  const box = canvas.getBoundingClientRect(),
+    ground = Math.min(230, box.height * 0.3),
+    room = box.height - ground - ($('say').getBoundingClientRect().bottom - box.top);
+  fire?.set(
+    top.length
+      ? [...$('flames').children].map((li, i) => {
+          const r = li.getBoundingClientRect();
+          return { h: tall(top[i]), x: r.left - box.left + r.width / 2, w: Math.min(r.width * (i ? 1.35 : 1.15), 300) };
+        })
+      : [],
+    Math.max(130, room + 34),
+    ground / box.height,
   );
 }
 new ResizeObserver(() => {
   if ($('flames').children.length !== Math.min(top.length, fits())) flames();
-}).observe($('fire'));
+  else light();
+}).observe($('hero'));
+let known = null;
+function news(rows) {
+  const b = known && rows.find(q => !known.has(q.id));
+  known = new Set([...(known || []), ...rows.map(q => q.id)]);
+  if (!b) return;
+  fire?.burst(top.findIndex(q => q.address === b.owner));
+  $('news').textContent = `${b.name || short(b.owner)} burned ${num(b.amount)} $SOLC`;
+  clearTimeout(news.t);
+  news.t = setTimeout(() => ($('news').textContent = ''), 12_000);
+}
+/* a small picture made from the address, so a wallet is easier to know again */
+function mark(address) {
+  const NS = 'http://www.w3.org/2000/svg',
+    s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 5 5');
+  s.setAttribute('class', 'mark');
+  s.setAttribute('aria-hidden', 'true');
+  let x = 2166136261;
+  const next = () => {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    return (x >>> 0) / 2 ** 32;
+  };
+  for (const c of address) x = Math.imul(x ^ c.charCodeAt(0), 16777619);
+  const tone = ['#ffd27a', '#ff9a3c', '#ff7a1f', '#d9480f'];
+  for (let r = 0; r < 5; r++)
+    for (let c = 0; c < 3; c++) {
+      if (next() < 0.42) continue;
+      const fill = tone[Math.min(3, Math.floor(r * 0.55 + next() * 1.6))];
+      for (const col of new Set([c, 4 - c])) {
+        const q = document.createElementNS(NS, 'rect');
+        for (const [k, v] of Object.entries({ x: col, y: r, width: 1.02, height: 1.02, fill })) q.setAttribute(k, v);
+        s.append(q);
+      }
+    }
+  return s;
+}
 async function side() {
   const [t, l] = await Promise.all([get('/api/board?kind=wallet&limit=12'), get('/api/latest?limit=9')]);
   top = t.rows;
   flames();
+  news(l.rows);
   $('latest').hidden = !l.rows.length;
   $('latest').replaceChildren(
     el('h2', {}, 'Latest burns'),
@@ -129,6 +190,11 @@ async function side() {
     ),
   );
 }
+const busy = (text, part) => {
+  const p = el('progress', { max: 1, 'aria-label': text });
+  if (part !== null) p.value = part;
+  return el('div', { class: 'busy' }, text, p);
+};
 function summary(s) {
   if (!s.available)
     notice(
@@ -141,7 +207,7 @@ function summary(s) {
     );
   else notice();
   if (!s.started) {
-    $('say').replaceChildren(el('h1', {}, 'Who burned $SOLC?'));
+    $('say').replaceChildren(el('h1', {}, 'Who burned $SOLC?'), s.available || !s.tried ? busy('Asking Solana', null) : '');
     return $('sum').replaceChildren();
   }
   const T = s.totals,
@@ -156,10 +222,15 @@ function summary(s) {
           `${pct.toFixed(pct < 0.1 ? 4 : 1)}% of all there ever was, and nobody can make more. Every flame is a wallet: the taller, the more it burned.`,
         )
       : '',
+    s.waiting ? busy(`Reading the burns from the chain: ${num(s.burns)} so far`, s.burns / (s.burns + s.waiting)) : '',
   );
   $('sum').replaceChildren(
     squares(s.gone),
-    el('p', { class: 'cap' }, `Every square is 1,000,000 of the ${whole(s.from.supply)} $SOLC that were made.${Number(s.gone) ? ' The glowing ones are gone.' : ''}`),
+    el(
+      'p',
+      { class: 'cap' },
+      `Every square is 1,000,000 of the ${whole(s.from.supply)} $SOLC that were made.${Number(s.gone) ? ' The glowing ones are gone.' : ''}`,
+    ),
     el(
       'dl',
       { class: 'split' },
@@ -272,6 +343,7 @@ async function list() {
                     'a',
                     { class: 'row', href: `#/wallet/${q.address}` },
                     el('span', { class: 'place' }, String(q.place)),
+                    mark(q.address),
                     el(
                       'span',
                       { class: 'who' },
@@ -372,7 +444,20 @@ async function wallet(address, limit = PAGE) {
   $('view').replaceChildren(
     home,
     el('h2', {}, w.name || short(w.address)),
-    el('p', { class: 'addr' }, w.address, el('br'), link(`https://solscan.io/account/${w.address}`, 'Open the address in Solscan')),
+    el(
+      'p',
+      { class: 'addr' },
+      w.address,
+      el('br'),
+      link(`https://solscan.io/account/${w.address}`, 'Open the address in Solscan'),
+      w.kind === 'wallet' && [
+        ' ',
+        link(
+          `https://x.com/intent/post?${new URLSearchParams({ text: `${w.name || short(w.address)} burned ${whole(w.total)} $SOLC. Place ${w.place} of ${w.of} on the SOLC Burn Leaderboard.`, url: `${location.origin}/#/wallet/${w.address}` })}`,
+          'Share on X',
+        ),
+      ],
+    ),
     el(
       'p',
       { class: 'big' },
@@ -517,12 +602,19 @@ $('mint').append(
 );
 route();
 setInterval(age, 5000);
-setInterval(() => {
-  if (document.hidden || $('nameD').open || shown > PAGE) return;
-  if (at())
-    get('/api/status')
-      .then(s => summary((status = s)))
-      .catch(broken);
-  else list().catch(broken);
-  side().catch(() => {});
-}, 20_000);
+/* new numbers every 20 seconds, and faster while the server is still reading */
+(function again() {
+  setTimeout(
+    () => {
+      again();
+      if (document.hidden || $('nameD').open) return;
+      if (at())
+        get('/api/status')
+          .then(s => summary((status = s)))
+          .catch(broken);
+      else if (shown <= PAGE) list().catch(broken);
+      side().catch(() => {});
+    },
+    !status?.started || status.waiting ? 4000 : 20_000,
+  );
+})();

@@ -4,7 +4,7 @@ Which wallets have burned $SOLC on Solana mainnet, checked transaction by transa
 
 ![The page: one flame for each of the first wallets](docs/preview.jpg)
 
-The picture is a preview with 58 of about 3,260 burns.
+The tallest flame in the middle is the first wallet, the others stand left and right of it. The picture shows 58 of about 3,260 burns.
 
 - **Reading is free and open.** No account, no wallet.
 - **A public name is optional.** You sign a short message to prove the address is yours. The site never asks for a transaction and has no burn button.
@@ -65,6 +65,10 @@ The list is called complete only when every one of these sums fits, to the last 
 ## Settings
 
 Copy `.env.example` to `.env`. The most useful ones: `RPC_URL` (a node of your own is faster), `RPC_PER_SECOND`, and `DOMAIN`, which people read in the message they sign. Set it to the real domain before the site goes online. Keep the folder `data` on a disk that stays: the burns found and the names are in it.
+
+## Put it online
+
+Any place that runs Node.js 22 and keeps a folder works. On Railway: a service from this repository, a volume at `/data`, and the variables `DATA_DIR=/data`, `DOMAIN` (your domain) and, better than the public node, `RPC_URL`. The command is `npm start`, the health check `/health`.
 
 ## The code
 
